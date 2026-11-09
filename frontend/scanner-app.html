@@ -117,48 +117,51 @@
       margin-top: 5px;
     }
 
-    /* Division Switcher (Segmented Glass Control) */
-    .division-switch-container {
-      display: flex;
-      background: rgba(9, 14, 26, 0.85);
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 4px;
-      gap: 6px;
-      margin-bottom: 22px;
-    }
-
-    .division-tab {
-      flex: 1;
+    /* Division Dropdown Selector */
+    .division-select-wrapper {
+      position: relative;
       display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 10px 12px;
-      background: transparent;
-      border: none;
-      border-radius: 10px;
-      color: #94a3b8;
-      font-size: 13px;
-      font-weight: 700;
+    }
+    .division-select-wrapper .form-select {
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
       cursor: pointer;
+      padding-right: 38px;
+      font-weight: 700;
+      color: #f1f5f9;
+      background: rgba(9, 14, 26, 0.85);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
       transition: all 0.25s ease;
     }
-
-    .division-tab:hover {
-      color: #ffffff;
-      background: rgba(255, 255, 255, 0.05);
+    .division-select-wrapper .form-select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
     }
-
-    .division-tab.active {
-      background: linear-gradient(135deg, #0284c7, #0ea5e9);
-      color: #ffffff;
-      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35);
+    .division-select-wrapper.cp-mode .form-select:focus {
+      border-color: #c084fc;
+      box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.25);
     }
-
-    .division-tab.active.cp-active {
-      background: linear-gradient(135deg, #7c3aed, #9333ea);
-      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
+    .division-select-wrapper .select-chevron {
+      position: absolute;
+      right: 14px;
+      color: var(--text-muted);
+      pointer-events: none;
+      font-size: 13px;
+      transition: transform 0.2s ease;
+    }
+    .division-select-wrapper .form-select option {
+      background: #0b1329;
+      color: #f8fafc;
+      font-weight: 600;
+      padding: 10px;
+    }
+    .division-select-wrapper .form-select option:disabled {
+      color: #64748b;
+      background: #080d1a;
+      font-style: italic;
     }
 
     /* Language Dropdown Selector (Dark Glass Theme) */
@@ -1114,16 +1117,21 @@
         <div class="brand-desc" id="brandDesc">Phân Hệ Quét Tem Sản Xuất Phylon (IP)</div>
       </div>
 
-      <!-- Division Switcher: IP SCAN vs CP SCAN -->
-      <div class="division-switch-container">
-        <button type="button" class="division-tab active" id="btnLoginDivIP" onclick="setScanDivision('IP')">
-          <i class="fa-solid fa-shoe-prints"></i>
-          <span data-i18n="div_ip_btn">IP SCAN (Phylon)</span>
-        </button>
-        <button type="button" class="division-tab" id="btnLoginDivCP" onclick="setScanDivision('CP')">
-          <i class="fa-solid fa-vial-virus"></i>
-          <span data-i18n="div_cp_btn">CP SCAN (Compound)</span>
-        </button>
+      <!-- Division Dropdown Selector -->
+      <div class="form-group" style="margin-bottom: 20px;">
+        <label class="form-label" data-i18n="login_division_label">Phân Hệ Quét Tem</label>
+        <div class="input-wrapper division-select-wrapper">
+          <i class="fa-solid fa-shoe-prints input-icon" id="divisionSelectIcon"></i>
+          <select id="loginDivisionSelect" class="form-input form-select" onchange="onScanDivisionSelectChange(this.value)">
+            <option value="IP" data-i18n="div_opt_ip">IP SCAN (Phylon)</option>
+            <option value="CP" data-i18n="div_opt_cp">CP SCAN (Compound)</option>
+            <option value="TRIMMING" disabled data-i18n="div_opt_trimming">TRIMMING SCAN (Đang phát triển)</option>
+            <option value="PACKING" disabled data-i18n="div_opt_packing">PACKING SCAN (Đang phát triển)</option>
+            <option value="STOCK_IN" disabled data-i18n="div_opt_stock_in">STOCK INBOUND (Đang phát triển)</option>
+            <option value="STOCK_OUT" disabled data-i18n="div_opt_stock_out">STOCK OUTBOUND (Đang phát triển)</option>
+          </select>
+          <i class="fa-solid fa-chevron-down select-chevron"></i>
+        </div>
       </div>
 
       <div id="loginError" class="error-banner">
@@ -1455,8 +1463,15 @@
         app_subtitle: "Trực Tuyến",
         brand_desc_ip: "Phân Hệ Quét Tem Sản Xuất Phylon (IP)",
         brand_desc_cp: "Phân Hệ Quét Tem Sản Xuất Compound (CP)",
+        login_division_label: "Phân Hệ Quét Tem",
         div_ip_btn: "IP SCAN (Phylon)",
         div_cp_btn: "CP SCAN (Compound)",
+        div_opt_ip: "IP SCAN (Phylon)",
+        div_opt_cp: "CP SCAN (Compound)",
+        div_opt_trimming: "TRIMMING SCAN (Đang phát triển)",
+        div_opt_packing: "PACKING SCAN (Đang phát triển)",
+        div_opt_stock_in: "STOCK INBOUND (Đang phát triển)",
+        div_opt_stock_out: "STOCK OUTBOUND (Đang phát triển)",
         login_error_default: "Tên đăng nhập hoặc mật khẩu không chính xác.",
         login_user_label: "Tên Đăng Nhập",
         login_user_placeholder: "Nhập username...",
@@ -1558,8 +1573,15 @@
         app_subtitle: "Online",
         brand_desc_ip: "Phylon Production Barcode Scanner (IP)",
         brand_desc_cp: "Compound Production Barcode Scanner (CP)",
+        login_division_label: "Scan Division",
         div_ip_btn: "IP SCAN (Phylon)",
         div_cp_btn: "CP SCAN (Compound)",
+        div_opt_ip: "IP SCAN (Phylon)",
+        div_opt_cp: "CP SCAN (Compound)",
+        div_opt_trimming: "TRIMMING SCAN (Coming Soon)",
+        div_opt_packing: "PACKING SCAN (Coming Soon)",
+        div_opt_stock_in: "STOCK INBOUND (Coming Soon)",
+        div_opt_stock_out: "STOCK OUTBOUND (Coming Soon)",
         login_error_default: "Incorrect username or password.",
         login_user_label: "Username",
         login_user_placeholder: "Enter username...",
@@ -1661,8 +1683,15 @@
         app_subtitle: "온라인",
         brand_desc_ip: "파이론 생산 라벨 바코드 스캐너 (IP)",
         brand_desc_cp: "컴파운드 생산 라벨 바코드 스캐너 (CP)",
+        login_division_label: "스캔 부문 선택",
         div_ip_btn: "IP SCAN (Phylon)",
         div_cp_btn: "CP SCAN (Compound)",
+        div_opt_ip: "IP SCAN (Phylon)",
+        div_opt_cp: "CP SCAN (Compound)",
+        div_opt_trimming: "TRIMMING SCAN (개발 중)",
+        div_opt_packing: "PACKING SCAN (개발 중)",
+        div_opt_stock_in: "STOCK INBOUND (개발 중)",
+        div_opt_stock_out: "STOCK OUTBOUND (개발 중)",
         login_error_default: "사용자 아이디 또는 비밀번호가 올바르지 않습니다.",
         login_user_label: "사용자 아이디",
         login_user_placeholder: "아이디 입력...",
@@ -1764,8 +1793,15 @@
         app_subtitle: "在线",
         brand_desc_ip: "Phylon 生产标签条码扫描系统 (IP)",
         brand_desc_cp: "Compound 生产标签条码扫描系统 (CP)",
+        login_division_label: "扫描分部系统",
         div_ip_btn: "IP SCAN (Phylon)",
         div_cp_btn: "CP SCAN (Compound)",
+        div_opt_ip: "IP SCAN (Phylon)",
+        div_opt_cp: "CP SCAN (Compound)",
+        div_opt_trimming: "TRIMMING SCAN (开发中)",
+        div_opt_packing: "PACKING SCAN (开发中)",
+        div_opt_stock_in: "STOCK INBOUND (开发中)",
+        div_opt_stock_out: "STOCK OUTBOUND (开发中)",
         login_error_default: "用户名或密码不正确。",
         login_user_label: "用户名",
         login_user_placeholder: "请输入用户名...",
@@ -2029,6 +2065,16 @@
       showToast(t("div_switched_toast") + (div === "CP" ? "CP SCAN (Compound)" : "IP SCAN (Phylon)"), "info");
     }
 
+    function onScanDivisionSelectChange(val) {
+      if (val === "IP" || val === "CP") {
+        setScanDivision(val);
+      } else {
+        showToast("Chức năng đang phát triển / Feature in development", "info");
+        const selDiv = document.getElementById("loginDivisionSelect");
+        if (selDiv) selDiv.value = state.division || "IP";
+      }
+    }
+
     function toggleDivisionQuickly() {
       const nextDiv = (state.division === "CP") ? "IP" : "CP";
       setScanDivision(nextDiv);
@@ -2037,13 +2083,24 @@
     function applyDivisionUI() {
       const isCp = (state.division === "CP");
 
-      // 1. Nút chọn trên trang đăng nhập
-      const btnIP = document.getElementById("btnLoginDivIP");
-      const btnCP = document.getElementById("btnLoginDivCP");
-      if (btnIP && btnCP) {
-        btnIP.classList.toggle("active", !isCp);
-        btnCP.classList.toggle("active", isCp);
-        btnCP.classList.toggle("cp-active", isCp);
+      // 1. Dropdown chọn phân hệ trên trang đăng nhập
+      const selDiv = document.getElementById("loginDivisionSelect");
+      const selIcon = document.getElementById("divisionSelectIcon");
+      const selWrap = document.querySelector(".division-select-wrapper");
+      if (selDiv) {
+        selDiv.value = state.division || "IP";
+      }
+      if (selWrap) {
+        selWrap.classList.toggle("cp-mode", isCp);
+      }
+      if (selIcon) {
+        if (isCp) {
+          selIcon.className = "fa-solid fa-vial-virus input-icon";
+          selIcon.style.color = "#c084fc";
+        } else {
+          selIcon.className = "fa-solid fa-shoe-prints input-icon";
+          selIcon.style.color = "var(--accent)";
+        }
       }
 
       // 2. Mô tả thương hiệu trên trang đăng nhập
