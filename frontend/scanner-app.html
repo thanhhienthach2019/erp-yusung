@@ -2543,28 +2543,32 @@
       let modelCode = "";
       let pantoneCode = "";
       let separator = "";
+      let slipNo = "-";
+      let planId = "-";
       let size = isCpMode ? "Size L" : "Standard";
       let shift = state.currentShift || "Ca A";
       let productDate = state.productDate || new Date().toISOString().slice(0, 10);
       let qty = isCpMode ? 70 : 1;
       let barcodeId = rawBarcode;
 
-      // 1. Phân tích QR JSON nếu có ({ bc, slip, plan, m, p, t, kg, mc, sh, dt, sep })
+      // 1. Phân tích QR JSON nếu có ({ code/bc, slip, plan, model/m, pantone/p, type/t, kg, mc, shift/sh, date/dt, sep })
       if (rawBarcode.startsWith("{") && rawBarcode.endsWith("}")) {
         try {
           const q = JSON.parse(rawBarcode);
-          if (q.bc) barcodeId = q.bc;
-          if (q.m) modelCode = q.m;
-          if (q.p) pantoneCode = q.p;
-          if (q.sep) separator = q.sep;
-          if (q.t) {
-            const bType = String(q.t).toUpperCase();
+          if (q.bc || q.code) barcodeId = String(q.bc || q.code).trim();
+          if (q.m || q.model) modelCode = String(q.m || q.model).trim().toUpperCase();
+          if (q.p || q.pantone) pantoneCode = String(q.p || q.pantone).trim();
+          if (q.sep !== undefined) separator = String(q.sep || "").trim();
+          if (q.t || q.type) {
+            const bType = String(q.t || q.type).toUpperCase();
             size = (bType === "S" || bType.includes("S")) ? "Size S" : "Size L";
           }
           if (q.kg) qty = Number(q.kg) || (size === "Size S" ? 35 : 70);
           else if (q.qty) qty = Number(q.qty) || 1;
-          if (q.sh) shift = q.sh;
-          if (q.dt) productDate = q.dt;
+          if (q.sh || q.shift) shift = String(q.sh || q.shift).trim();
+          if (q.dt || q.date) productDate = String(q.dt || q.date).trim();
+          if (q.slip) slipNo = String(q.slip).trim();
+          if (q.plan) planId = String(q.plan).trim();
           if (isCpMode) division = "CP";
         } catch(e) {}
       }
@@ -2642,6 +2646,8 @@
         modelCode: modelCode,
         pantoneCode: pantoneCode,
         separator: separator,
+        slipNo: slipNo,
+        planId: planId,
         planningCode: modelCode,
         size: size,
         shift: shift,
