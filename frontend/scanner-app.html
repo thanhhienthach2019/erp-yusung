@@ -1484,6 +1484,7 @@
       productDate: new Date().toISOString().split('T')[0],
       stagingScans: [],
       scannedHistorySet: new Set(),
+      cpOutboundHistorySet: new Set(),
       html5QrScanner: null,
       isScanningActive: false,
       currentCameraFacing: "environment",
@@ -1609,7 +1610,8 @@
         cp_trans_outbound: "Xuất kho",
         cp_trans_switched: "Đã chuyển chế độ Compound: ",
         cp_trans_label: "Loại giao dịch",
-        cp_outbound_not_inbound: "Mã tem [{0}] chưa nhập kho! Không thể xuất kho."
+        cp_outbound_not_inbound: "Mã tem [{0}] chưa nhập kho! Không thể xuất kho.",
+        cp_outbound_duplicate: "Mã tem [{0}] đã được xuất kho trước đó! Không thể xuất kho lại."
       },
       en: {
         app_title: "YUSUNG SCANNER",
@@ -1724,7 +1726,8 @@
         cp_trans_outbound: "Outbound",
         cp_trans_switched: "Switched Compound mode: ",
         cp_trans_label: "Transaction Type",
-        cp_outbound_not_inbound: "Barcode [{0}] has not been inbound yet! Cannot outbound."
+        cp_outbound_not_inbound: "Barcode [{0}] has not been inbound yet! Cannot outbound.",
+        cp_outbound_duplicate: "Barcode [{0}] was already outbound previously! Cannot outbound again."
       },
       ko: {
         app_title: "YUSUNG SCANNER",
@@ -1839,7 +1842,8 @@
         cp_trans_outbound: "출고",
         cp_trans_switched: "컴파운드 모드 전환: ",
         cp_trans_label: "거래 유형",
-        cp_outbound_not_inbound: "바코드 [{0}]는 아직 입고되지 않았습니다! 출고할 수 없습니다."
+        cp_outbound_not_inbound: "바코드 [{0}]는 아직 입고되지 않았습니다! 출고할 수 없습니다.",
+        cp_outbound_duplicate: "바코드 [{0}]는 이미 출고되었습니다! 다시 출고할 수 없습니다."
       },
       zh: {
         app_title: "YUSUNG SCANNER",
@@ -1954,7 +1958,8 @@
         cp_trans_outbound: "出库",
         cp_trans_switched: "已切换胶料模式: ",
         cp_trans_label: "交易类型",
-        cp_outbound_not_inbound: "条码 [{0}] 尚未入库！无法出库。"
+        cp_outbound_not_inbound: "条码 [{0}] 尚未入库！无法出库。",
+        cp_outbound_duplicate: "条码 [{0}] 此前已出库！无法重复出库。"
       }
     };
 
@@ -2370,11 +2375,15 @@
     async function loadScannedHistory() {
       try {
         state.scannedHistorySet.clear();
+        state.cpOutboundHistorySet.clear();
         const res = await fetch(GAS_API_URL + "?action=getBarcodeLog&division=" + encodeURIComponent(state.division || "IP"));
         const data = await res.json();
         if (data && data.status === true && Array.isArray(data.list)) {
           data.list.forEach(id => state.scannedHistorySet.add(String(id).trim()));
-          console.log("Loaded existing scanned count for " + state.division + ":", state.scannedHistorySet.size);
+          if (Array.isArray(data.outboundList)) {
+            data.outboundList.forEach(id => state.cpOutboundHistorySet.add(String(id).trim()));
+          }
+          console.log("Loaded existing scanned count for " + state.division + ":", state.scannedHistorySet.size, "outbound:", state.cpOutboundHistorySet.size);
         }
       } catch (e) {
         console.warn("Could not fetch remote scanned history:", e);
@@ -2727,9 +2736,14 @@
         return;
       }
 
-      // 2. Kiểm tra trùng lặp trong Lịch sử Hệ Thống (Khi CP Outbound thì yêu cầu tem phải đã nhập kho trước đó)
+      // 2. Kiểm tra trùng lặp trong Lịch sử Hệ Thống (Khi CP Outbound: phải đã nhập kho và chưa từng xuất kho)
       const isCpOutbound = (state.division === "CP" && state.cpTransType === "OUTBOUND");
       if (isCpOutbound) {
+        if (state.cpOutboundHistorySet.has(barcodeId)) {
+          playBeep(false);
+          showToast(t("cp_outbound_duplicate").replace("{0}", barcodeId), "error");
+          return;
+        }
         if (state.scannedHistorySet.size > 0 && !state.scannedHistorySet.has(barcodeId)) {
           playBeep(false);
           showToast(t("cp_outbound_not_inbound").replace("{0}", barcodeId), "error");
@@ -3187,7 +3201,11 @@
 
         if (data && data.status === true) {
           const isCpOutbound = (isCpMode && state.cpTransType === "OUTBOUND");
-          if (!isCpOutbound) {
+          if (isCpOutbound) {
+            state.stagingScans.forEach(item => {
+              if (item.barcodeId) state.cpOutboundHistorySet.add(item.barcodeId);
+            });
+          } else {
             // 1. Cập nhật Sổ Ghi Nhận Sản Lượng (Ledger) để ghi nhớ số lượng lũy kế
             const ledger = getProductionLedger();
             groups.forEach(g => {
