@@ -18,8 +18,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-  <!-- Html5-Qrcode Library for Direct 60fps Native Camera -->
+  <!-- Html5-Qrcode + jsQR Dual-Engine Fast Scanner -->
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 
   <style>
     :root {
@@ -612,7 +613,7 @@
     .scanner-view-container {
       position: relative;
       width: 100%;
-      height: 240px; /* Perfect height on small phones */
+      height: 270px; /* Spacious framing for dense QR codes on phones */
       background: #000000;
       overflow: hidden;
       display: flex;
@@ -621,8 +622,30 @@
     }
 
     @media (min-width: 820px) {
-      .scanner-view-container { height: 300px; }
+      .scanner-view-container { height: 320px; }
     }
+
+    /* Visual framing corners (CSS-only, does not crop decoder frame) */
+    .scan-guide-box {
+      position: absolute;
+      width: 78%;
+      height: 76%;
+      max-width: 280px;
+      max-height: 220px;
+      pointer-events: none;
+      z-index: 9;
+    }
+    .scan-guide-corner {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-color: rgba(255, 255, 255, 0.85);
+      border-style: solid;
+    }
+    .scan-guide-tl { top: 0; left: 0; border-width: 3px 0 0 3px; border-top-left-radius: 6px; }
+    .scan-guide-tr { top: 0; right: 0; border-width: 3px 3px 0 0; border-top-right-radius: 6px; }
+    .scan-guide-bl { bottom: 0; left: 0; border-width: 0 0 3px 3px; border-bottom-left-radius: 6px; }
+    .scan-guide-br { bottom: 0; right: 0; border-width: 0 3px 3px 0; border-bottom-right-radius: 6px; }
 
     #qrReader { width: 100%; height: 100%; }
     #qrReader video { width: 100% !important; height: 100% !important; object-fit: cover !important; }
@@ -1261,6 +1284,12 @@
 
           <div class="scanner-view-container" id="cameraViewBox">
             <div class="scan-laser-line" id="laserLine"></div>
+            <div class="scan-guide-box" id="scanGuideBox">
+              <span class="scan-guide-corner scan-guide-tl"></span>
+              <span class="scan-guide-corner scan-guide-tr"></span>
+              <span class="scan-guide-corner scan-guide-bl"></span>
+              <span class="scan-guide-corner scan-guide-br"></span>
+            </div>
             <div id="qrReader"></div>
 
             <div class="camera-off-placeholder hidden" id="cameraOffNotice">
@@ -2398,18 +2427,30 @@
           }
 
           const scanConfig = {
-            fps: 30,
-            disableFlip: false,
-            videoConstraints: {
-              facingMode: state.currentCameraFacing,
-              width: { ideal: 1280 },
-              height: { ideal: 720 }
-            },
-            qrbox: function(viewfinderWidth, viewfinderHeight) {
-              const w = Math.min(Math.floor(viewfinderWidth * 0.88), 340);
-              const h = Math.min(Math.floor(viewfinderHeight * 0.82), 260);
-              return { width: Math.max(w, 200), height: Math.max(h, 180) };
-            }
+            fps: 15,
+            disableFlip: true
+          };
+
+          const onCameraStarted = function() {
+            // 1. Nâng độ phân giải HD & bật autofocus liên tục nếu thiết bị hỗ trợ
+            try {
+              const v = document.querySelector("#qrReader video");
+              if (v && v.srcObject) {
+                const track = v.srcObject.getVideoTracks()[0];
+                const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+                const adv = [];
+                if (caps.focusMode && caps.focusMode.includes("continuous")) {
+                  adv.push({ focusMode: "continuous" });
+                }
+                track.applyConstraints({
+                  width: { ideal: 1280 },
+                  height: { ideal: 720 },
+                  advanced: adv.length ? adv : undefined
+                }).catch(() => {});
+              }
+            } catch (e) {}
+            // 2. Chạy thêm bộ giải mã Native BarcodeDetector / jsQR toàn khung hình để bắt QR mật độ cao siêu nhanh
+            startFastNativeDetectorLoop();
           };
 
           state.html5QrScanner.start(
@@ -2417,26 +2458,14 @@
             scanConfig,
             function(decodedText) { handleBarcodeDetected(decodedText); },
             function(err) {}
-          ).then(function() {
-            // Bật autofocus liên tục nếu thiết bị hỗ trợ để nhận dạng mã nhanh hơn
-            try {
-              const v = document.querySelector("#qrReader video");
-              if (v && v.srcObject) {
-                const track = v.srcObject.getVideoTracks()[0];
-                const caps = track && track.getCapabilities ? track.getCapabilities() : {};
-                if (caps.focusMode && caps.focusMode.includes("continuous")) {
-                  track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
-                }
-              }
-            } catch (e) {}
-          }).catch(function(err) {
+          ).then(onCameraStarted).catch(function(err) {
             console.warn("Lỗi mở camera:", err);
             state.html5QrScanner.start(
               { facingMode: "user" },
               scanConfig,
               function(decodedText) { handleBarcodeDetected(decodedText); },
               function(e) {}
-            ).catch(function(finalErr) {
+            ).then(onCameraStarted).catch(function(finalErr) {
               alert(t("camera_error") + (finalErr.message || finalErr));
               stopCameraScanner();
             });
@@ -2497,7 +2526,57 @@
       }
     }
 
+    function startFastNativeDetectorLoop() {
+      stopFastNativeDetectorLoop();
+      let detector = null;
+      if ("BarcodeDetector" in window) {
+        try {
+          detector = new window.BarcodeDetector({ formats: ["qr_code", "code_128", "code_39", "ean_13"] });
+        } catch (e) { detector = null; }
+      }
+      const offCanvas = document.createElement("canvas");
+      const offCtx = offCanvas.getContext("2d", { willReadFrequently: true });
+      let busy = false;
+
+      state.fastScanTimer = setInterval(async function() {
+        if (!state.isScanningActive || busy) return;
+        const video = document.querySelector("#qrReader video");
+        if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+
+        busy = true;
+        try {
+          if (detector) {
+            const codes = await detector.detect(video);
+            if (codes && codes.length > 0 && codes[0].rawValue) {
+              handleBarcodeDetected(codes[0].rawValue);
+            }
+          } else if (typeof jsQR === "function" && offCtx) {
+            const scale = Math.min(1, 720 / video.videoWidth);
+            const w = Math.floor(video.videoWidth * scale);
+            const h = Math.floor(video.videoHeight * scale);
+            if (offCanvas.width !== w) offCanvas.width = w;
+            if (offCanvas.height !== h) offCanvas.height = h;
+            offCtx.drawImage(video, 0, 0, w, h);
+            const imgData = offCtx.getImageData(0, 0, w, h);
+            const qr = jsQR(imgData.data, w, h, { inversionAttempts: "dontInvert" });
+            if (qr && qr.data) {
+              handleBarcodeDetected(qr.data);
+            }
+          }
+        } catch (e) {}
+        busy = false;
+      }, 120);
+    }
+
+    function stopFastNativeDetectorLoop() {
+      if (state.fastScanTimer) {
+        clearInterval(state.fastScanTimer);
+        state.fastScanTimer = null;
+      }
+    }
+
     function cleanUpHardwareTracks() {
+      stopFastNativeDetectorLoop();
       try {
         const video = document.querySelector("#qrReader video");
         if (video && video.srcObject) {
