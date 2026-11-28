@@ -1233,6 +1233,14 @@
         <i class="fa-solid fa-calendar-days text-accent" style="font-size:12px;"></i>
         <input type="date" id="inputProductDate" class="date-input" onchange="onDateChange()">
       </div>
+
+      <div class="date-input-group" id="cpTransTypeWrap" style="display:none; border-color: rgba(192,132,252,0.45); background: rgba(168,85,247,0.12);">
+        <i class="fa-solid fa-right-left" id="cpTransTypeIcon" style="font-size:12px; color:#c084fc;"></i>
+        <select id="cpScanTransType" class="date-input" onchange="onCpTransTypeChange(this.value)" style="font-weight:700; color:#f1f5f9; background:transparent; border:none; outline:none; cursor:pointer; padding-right:4px;">
+          <option value="INBOUND" style="background:#0f172a; color:#34d399;" data-i18n="cp_trans_inbound">Nhập Kho (INBOUND)</option>
+          <option value="OUTBOUND" style="background:#0f172a; color:#fbbf24;" data-i18n="cp_trans_outbound">Xuất Kho (OUTBOUND)</option>
+        </select>
+      </div>
     </div>
 
     <!-- Main Content Area -->
@@ -1441,6 +1449,7 @@
       currentUser: null,
       sessionToken: "",
       division: localStorage.getItem("yusung_scanner_division") || "IP",
+      cpTransType: "INBOUND",
       currentLang: localStorage.getItem("ERP_LANGUAGE") || "vi",
       currentShift: "Ca A",
       productDate: new Date().toISOString().split('T')[0],
@@ -1566,7 +1575,11 @@
         empty_commit_alert: "Danh sách tạm đang trống. Hãy quét ít nhất 1 mã tem trước khi ghi nhận!",
         div_switched_toast: "Đã chuyển sang: ",
         div_switch_confirm: "Bạn đang có {0} tem chưa ghi nhận. Chuyển phân hệ sẽ xóa danh sách tạm này, bạn có muốn tiếp tục?",
-        delete_item_confirm: "Đã xóa tem: "
+        delete_item_confirm: "Đã xóa tem: ",
+        cp_trans_inbound: "Nhập Kho (INBOUND)",
+        cp_trans_outbound: "Xuất Kho (OUTBOUND)",
+        cp_trans_switched: "Đã chuyển chế độ Compound: ",
+        cp_trans_label: "Loại giao dịch"
       },
       en: {
         app_title: "YUSUNG SCANNER",
@@ -1676,7 +1689,11 @@
         empty_commit_alert: "Staging list is empty. Please scan at least 1 barcode before committing!",
         div_switched_toast: "Switched to: ",
         div_switch_confirm: "You have {0} uncommitted labels. Switching division will clear them, continue?",
-        delete_item_confirm: "Removed barcode: "
+        delete_item_confirm: "Removed barcode: ",
+        cp_trans_inbound: "Inbound (INBOUND)",
+        cp_trans_outbound: "Outbound (OUTBOUND)",
+        cp_trans_switched: "Switched Compound mode: ",
+        cp_trans_label: "Transaction Type"
       },
       ko: {
         app_title: "YUSUNG SCANNER",
@@ -1786,7 +1803,11 @@
         empty_commit_alert: "대기 목록이 비어 있습니다. 최소 1개 이상의 바코드를 스캔하세요!",
         div_switched_toast: "전환 완료: ",
         div_switch_confirm: "{0}개의 미등록 라벨이 있습니다. 전환 시 삭제됩니다. 계속하시겠습니까?",
-        delete_item_confirm: "라벨 삭제됨: "
+        delete_item_confirm: "라벨 삭제됨: ",
+        cp_trans_inbound: "입고 (INBOUND)",
+        cp_trans_outbound: "출고 (OUTBOUND)",
+        cp_trans_switched: "컴파운드 모드 전환: ",
+        cp_trans_label: "거래 유형"
       },
       zh: {
         app_title: "YUSUNG SCANNER",
@@ -1896,7 +1917,11 @@
         empty_commit_alert: "待记录列表为空。请在记录前至少扫描1张条码！",
         div_switched_toast: "已切换为: ",
         div_switch_confirm: "您有 {0} 张未记录标签，切换分部将清空列表，是否继续？",
-        delete_item_confirm: "已删除条码: "
+        delete_item_confirm: "已删除条码: ",
+        cp_trans_inbound: "入库 (INBOUND)",
+        cp_trans_outbound: "出库 (OUTBOUND)",
+        cp_trans_switched: "已切换胶料模式: ",
+        cp_trans_label: "交易类型"
       }
     };
 
@@ -2080,8 +2105,36 @@
       setScanDivision(nextDiv);
     }
 
+    function onCpTransTypeChange(val) {
+      const nextType = (String(val || "").toUpperCase() === "OUTBOUND") ? "OUTBOUND" : "INBOUND";
+      state.cpTransType = nextType;
+      const wrap = document.getElementById("cpTransTypeWrap");
+      const icon = document.getElementById("cpTransTypeIcon");
+      if (wrap && icon) {
+        if (nextType === "OUTBOUND") {
+          wrap.style.borderColor = "rgba(245,158,11,0.5)";
+          wrap.style.background = "rgba(245,158,11,0.15)";
+          icon.style.color = "#fbbf24";
+        } else {
+          wrap.style.borderColor = "rgba(192,132,252,0.45)";
+          wrap.style.background = "rgba(168,85,247,0.12)";
+          icon.style.color = "#c084fc";
+        }
+      }
+      showToast(t("cp_trans_switched") + (nextType === "OUTBOUND" ? t("cp_trans_outbound") : t("cp_trans_inbound")), "info");
+    }
+
     function applyDivisionUI() {
       const isCp = (state.division === "CP");
+
+      const cpTransWrap = document.getElementById("cpTransTypeWrap");
+      const cpTransSel = document.getElementById("cpScanTransType");
+      if (cpTransWrap) {
+        cpTransWrap.style.display = isCp ? "flex" : "none";
+      }
+      if (cpTransSel) {
+        cpTransSel.value = state.cpTransType || "INBOUND";
+      }
 
       // 1. Dropdown chọn phân hệ trên trang đăng nhập
       const selDiv = document.getElementById("loginDivisionSelect");
@@ -2570,8 +2623,9 @@
         return;
       }
 
-      // 2. Kiểm tra trùng lặp trong Lịch sử Hệ Thống
-      if (state.scannedHistorySet.has(barcodeId)) {
+      // 2. Kiểm tra trùng lặp trong Lịch sử Hệ Thống (Khi CP Outbound thì cho phép quét các tem đã nhập kho sản xuất)
+      const isCpOutbound = (state.division === "CP" && state.cpTransType === "OUTBOUND");
+      if (!isCpOutbound && state.scannedHistorySet.has(barcodeId)) {
         playBeep(false);
         showToast(t("duplicate_history").replace("{0}", barcodeId), "error");
         return;
@@ -2929,6 +2983,11 @@
         `;
       });
 
+      const cpTransMode = isCpMode ? (state.cpTransType || "INBOUND") : "INBOUND";
+      const cpTransBadge = isCpMode
+        ? ` | ${t("cp_trans_label")}: <b style="color:${cpTransMode === 'OUTBOUND' ? '#fbbf24' : '#34d399'};">${cpTransMode === 'OUTBOUND' ? t('cp_trans_outbound') : t('cp_trans_inbound')}</b>`
+        : '';
+
       let summaryHtml = `
         <div style="background:#090e1a; padding:12px 14px; border-radius:12px; margin-bottom:12px; border:1px solid var(--card-border);">
           <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -2946,7 +3005,7 @@
             </div>
           </div>
           <div style="font-size:11.5px; color:var(--text-muted); margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
-            ${t("col_division", "Phân hệ")}: <b style="color:${isCpMode ? '#c084fc' : '#38bdf8'};">${isCpMode ? "CP SCAN (Compound)" : "IP SCAN (Phylon)"}</b> | ${t("modal_operator")}: <b>${escapeHtml((state.currentUser && state.currentUser.username) || "Operator")}</b> | ${t("modal_shift")}: <b>${escapeHtml(state.currentShift)}</b>
+            ${t("col_division", "Phân hệ")}: <b style="color:${isCpMode ? '#c084fc' : '#38bdf8'};">${isCpMode ? "CP SCAN (Compound)" : "IP SCAN (Phylon)"}</b>${cpTransBadge} | ${t("modal_operator")}: <b>${escapeHtml((state.currentUser && state.currentUser.username) || "Operator")}</b> | ${t("modal_shift")}: <b>${escapeHtml(state.currentShift)}</b>
           </div>
         </div>
 
@@ -2982,6 +3041,7 @@
       const payload = {
         action: "commitScans",
         division: state.division || "IP",
+        transType: isCpMode ? (state.cpTransType || "INBOUND") : "INBOUND",
         sessionToken: state.sessionToken,
         username: username,
         scanEntries: state.stagingScans,
@@ -3015,29 +3075,32 @@
         const data = await res.json();
 
         if (data && data.status === true) {
-          // 1. Cập nhật Sổ Ghi Nhận Sản Lượng (Ledger) để ghi nhớ số lượng lũy kế
-          const ledger = getProductionLedger();
-          groups.forEach(g => {
-            ledger[g.key] = {
-              division: g.division,
-              modelCode: g.modelCode,
-              pantoneCode: g.pantoneCode,
-              separator: g.separator,
-              planningCode: g.planningCode,
-              productDate: g.productDate,
-              shift: g.shift,
-              totalQty: g.totalAccumulatedQty,
-              sizes: g.mergedSizes,
-              barcodes: g.allBarcodes,
-              lastUpdated: new Date().toISOString()
-            };
-          });
-          saveProductionLedger(ledger);
+          const isCpOutbound = (isCpMode && state.cpTransType === "OUTBOUND");
+          if (!isCpOutbound) {
+            // 1. Cập nhật Sổ Ghi Nhận Sản Lượng (Ledger) để ghi nhớ số lượng lũy kế
+            const ledger = getProductionLedger();
+            groups.forEach(g => {
+              ledger[g.key] = {
+                division: g.division,
+                modelCode: g.modelCode,
+                pantoneCode: g.pantoneCode,
+                separator: g.separator,
+                planningCode: g.planningCode,
+                productDate: g.productDate,
+                shift: g.shift,
+                totalQty: g.totalAccumulatedQty,
+                sizes: g.mergedSizes,
+                barcodes: g.allBarcodes,
+                lastUpdated: new Date().toISOString()
+              };
+            });
+            saveProductionLedger(ledger);
 
-          // 2. Cập nhật Cache chống quét trùng
-          state.stagingScans.forEach(item => {
-            if (item.barcodeId) state.scannedHistorySet.add(item.barcodeId);
-          });
+            // 2. Cập nhật Cache chống quét trùng
+            state.stagingScans.forEach(item => {
+              if (item.barcodeId) state.scannedHistorySet.add(item.barcodeId);
+            });
+          }
 
           const savedCount = state.stagingScans.length;
           state.stagingScans = [];
