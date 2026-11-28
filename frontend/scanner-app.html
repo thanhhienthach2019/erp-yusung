@@ -1608,7 +1608,8 @@
         cp_trans_inbound: "Nhập kho",
         cp_trans_outbound: "Xuất kho",
         cp_trans_switched: "Đã chuyển chế độ Compound: ",
-        cp_trans_label: "Loại giao dịch"
+        cp_trans_label: "Loại giao dịch",
+        cp_outbound_not_inbound: "Mã tem [{0}] chưa nhập kho! Không thể xuất kho."
       },
       en: {
         app_title: "YUSUNG SCANNER",
@@ -1722,7 +1723,8 @@
         cp_trans_inbound: "Inbound",
         cp_trans_outbound: "Outbound",
         cp_trans_switched: "Switched Compound mode: ",
-        cp_trans_label: "Transaction Type"
+        cp_trans_label: "Transaction Type",
+        cp_outbound_not_inbound: "Barcode [{0}] has not been inbound yet! Cannot outbound."
       },
       ko: {
         app_title: "YUSUNG SCANNER",
@@ -1836,7 +1838,8 @@
         cp_trans_inbound: "입고",
         cp_trans_outbound: "출고",
         cp_trans_switched: "컴파운드 모드 전환: ",
-        cp_trans_label: "거래 유형"
+        cp_trans_label: "거래 유형",
+        cp_outbound_not_inbound: "바코드 [{0}]는 아직 입고되지 않았습니다! 출고할 수 없습니다."
       },
       zh: {
         app_title: "YUSUNG SCANNER",
@@ -1950,7 +1953,8 @@
         cp_trans_inbound: "入库",
         cp_trans_outbound: "出库",
         cp_trans_switched: "已切换胶料模式: ",
-        cp_trans_label: "交易类型"
+        cp_trans_label: "交易类型",
+        cp_outbound_not_inbound: "条码 [{0}] 尚未入库！无法出库。"
       }
     };
 
@@ -2343,10 +2347,6 @@
       loadScannedHistory();
 
       setTimeout(() => { startCameraScanner(); }, 350);
-      setTimeout(() => {
-        const gunInput = document.getElementById("inputGunBarcode");
-        if (gunInput) gunInput.focus();
-      }, 550);
     }
 
     // ========================================================
@@ -2727,9 +2727,15 @@
         return;
       }
 
-      // 2. Kiểm tra trùng lặp trong Lịch sử Hệ Thống (Khi CP Outbound thì cho phép quét các tem đã nhập kho sản xuất)
+      // 2. Kiểm tra trùng lặp trong Lịch sử Hệ Thống (Khi CP Outbound thì yêu cầu tem phải đã nhập kho trước đó)
       const isCpOutbound = (state.division === "CP" && state.cpTransType === "OUTBOUND");
-      if (!isCpOutbound && state.scannedHistorySet.has(barcodeId)) {
+      if (isCpOutbound) {
+        if (state.scannedHistorySet.size > 0 && !state.scannedHistorySet.has(barcodeId)) {
+          playBeep(false);
+          showToast(t("cp_outbound_not_inbound").replace("{0}", barcodeId), "error");
+          return;
+        }
+      } else if (state.scannedHistorySet.has(barcodeId)) {
         playBeep(false);
         showToast(t("duplicate_history").replace("{0}", barcodeId), "error");
         return;
@@ -2764,7 +2770,6 @@
       const gunInput = document.getElementById("inputGunBarcode");
       if (gunInput) {
         gunInput.value = "";
-        gunInput.focus();
       }
     }
 
